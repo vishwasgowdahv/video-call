@@ -131,6 +131,10 @@ test('parseSender extracts optional name and email from MAIL_FROM', () => {
     name: 'Cove Calls',
     email: 'no-reply@cove.local',
   });
+  assert.deepEqual(parseSender('"Cove <no-reply@cove.local>"'), {
+    name: 'Cove',
+    email: 'no-reply@cove.local',
+  });
   assert.deepEqual(parseSender('"Cove" <no-reply@cove.local>'), {
     name: 'Cove',
     email: 'no-reply@cove.local',

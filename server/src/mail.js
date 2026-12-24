@@ -20,7 +20,10 @@ export function isDevOtpMode() {
 }
 
 export function parseSender(mailFrom) {
-  const raw = String(mailFrom || '').trim();
+  let raw = String(mailFrom || '').trim();
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+    raw = raw.slice(1, -1).trim();
+  }
   const match = raw.match(/^(?:"?([^"]*?)"?\s*)?<([^<>@\s]+@[^<>@\s]+)>$/);
   if (match) {
     const name = match[1].trim();

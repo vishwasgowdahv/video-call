@@ -3,7 +3,7 @@ import { config } from './config.js';
 
 let transporter = null;
 
-if (config.smtp) {
+if (!config.brevoApiKey && config.smtp) {
   transporter = nodemailer.createTransport({
     host: config.smtp.host,
     port: config.smtp.port,
@@ -16,10 +16,35 @@ if (config.smtp) {
 }
 
 export function isDevOtpMode() {
-  return transporter === null;
+  return !config.brevoApiKey && transporter === null;
+}
+
+export function parseSender(mailFrom) {
+  const raw = String(mailFrom || '').trim();
+  const match = raw.match(/^(?:"?([^"]*?)"?\s*)?<([^<>@\s]+@[^<>@\s]+)>$/);
+  if (match) {
+    const name = match[1].trim();
+    const email = match[2].trim();
+    return name ? { name, email } : { email };
+  }
+  return { email: raw };
 }
 
 export async function verifyMailer() {
+  if (config.brevoApiKey) {
+    const response = await fetch('https://api.brevo.com/v3/account', {
+      headers: {
+        accept: 'application/json',
+        'api-key': config.brevoApiKey,
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(`Brevo API ${response.status}${detail ? `: ${detail}` : ''}`);
+    }
+    return true;
+  }
   if (!transporter) return false;
   await transporter.verify();
   return true;
@@ -36,11 +61,12 @@ function escapeHtml(value) {
 export async function sendOtpEmail({ to, code, expiresInSeconds }) {
   const minutes = Math.max(1, Math.ceil(expiresInSeconds / 60));
 
-  if (!transporter) {
+  if (isDevOtpMode()) {
     console.log(`[cove][dev-otp] ${to} -> ${code} (valid for ${minutes} min)`);
     return { delivered: false, dev: true };
   }
 
+  const subject = `${code} is your Cove verification code`;
   const safeCode = escapeHtml(code);
   const text = [
     'Your Cove verification code',
@@ -80,10 +106,36 @@ export async function sendOtpEmail({ to, code, expiresInSeconds }) {
     </html>
   `;
 
+  if (config.brevoApiKey) {
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': config.brevoApiKey,
+      },
+      body: JSON.stringify({
+        sender: parseSender(config.mailFrom),
+        to: [{ email: to }],
+        subject,
+        textContent: text,
+        htmlContent: html,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(`Brevo API ${response.status}${detail ? `: ${detail}` : ''}`);
+    }
+
+    return { delivered: true, dev: false };
+  }
+
   await transporter.sendMail({
     from: config.mailFrom,
     to,
-    subject: `${code} is your Cove verification code`,
+    subject,
     text,
     html,
   });

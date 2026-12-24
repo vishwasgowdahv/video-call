@@ -10,6 +10,7 @@ const { normalizeEmail, parseEmail, parseName, parseOtp, parsePositiveInt } = aw
 );
 const { generateOtp, hashOtp, safeEqualHex } = await import('../src/lib/tokens.js');
 const { serializeUser, serializeCall, serializeContact, iso } = await import('../src/lib/serialize.js');
+const { parseSender } = await import('../src/mail.js');
 
 test('normalizeEmail trims and lowercases', () => {
   assert.equal(normalizeEmail('  Alice@Example.COM '), 'alice@example.com');
@@ -123,4 +124,16 @@ test('errorPayload hides internal error details', () => {
   assert.equal(unknown.status, 500);
   assert.equal(unknown.body.code, 'INTERNAL_ERROR');
   assert.ok(!unknown.body.error.includes('password'));
+});
+
+test('parseSender extracts optional name and email from MAIL_FROM', () => {
+  assert.deepEqual(parseSender('Cove Calls <no-reply@cove.local>'), {
+    name: 'Cove Calls',
+    email: 'no-reply@cove.local',
+  });
+  assert.deepEqual(parseSender('"Cove" <no-reply@cove.local>'), {
+    name: 'Cove',
+    email: 'no-reply@cove.local',
+  });
+  assert.deepEqual(parseSender('user@example.com'), { email: 'user@example.com' });
 });

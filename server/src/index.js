@@ -18,10 +18,11 @@ async function start() {
     console.log(`[cove] Closed ${staleCalls} call(s) left open by a previous server run.`);
   }
 
-  if (config.smtp) {
+  if (config.brevoApiKey || config.smtp) {
+    const mode = config.brevoApiKey ? 'Brevo API' : 'SMTP';
     verifyMailer()
-      .then(() => console.log('[cove] SMTP connection verified.'))
-      .catch((error) => console.warn(`[cove] SMTP check failed (OTP emails may not send): ${error.message}`));
+      .then(() => console.log(`[cove] ${mode} connection verified.`))
+      .catch((error) => console.warn(`[cove] ${mode} check failed (OTP emails may not send): ${error.message}`));
   } else if (config.devOtp) {
     console.log('[cove] SMTP is not configured — development OTP mode is on (codes are printed here and returned to the local UI).');
   }

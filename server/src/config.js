@@ -49,9 +49,12 @@ const smtpHost = process.env.SMTP_HOST || '';
 const smtpUser = process.env.SMTP_USER || '';
 const smtpPass = process.env.SMTP_PASS || '';
 const smtpPort = intFromEnv('SMTP_PORT', 587);
+const brevoApiKey = (process.env.BREVO_API_KEY || '').trim();
 
-if (isProduction && !smtpHost) {
-  throw new Error('SMTP_HOST is required when NODE_ENV=production so verification codes can be emailed.');
+if (isProduction && !smtpHost && !brevoApiKey) {
+  throw new Error(
+    'BREVO_API_KEY or SMTP_HOST is required when NODE_ENV=production so verification codes can be emailed.',
+  );
 }
 
 const stunUrls = listFromEnv('STUN_URLS');
@@ -99,6 +102,7 @@ export const config = {
     ssl: dbSsl ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined,
   },
 
+  brevoApiKey: brevoApiKey || null,
   smtp: smtpHost
     ? {
         host: smtpHost,
@@ -108,7 +112,7 @@ export const config = {
       }
     : null,
   mailFrom: process.env.MAIL_FROM || 'Cove Calls <no-reply@cove.local>',
-  devOtp: !isProduction && !smtpHost,
+  devOtp: !isProduction && !smtpHost && !brevoApiKey,
 
   otp: {
     expirySeconds: intFromEnv('OTP_EXPIRY_SECONDS', 600),
